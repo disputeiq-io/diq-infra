@@ -1,51 +1,41 @@
 # diq-infra
 
-Local development infrastructure, `kind` cluster definitions, Keycloak realm configuration, and turnkey local stack startup scripts for **DisputeIQ**.
+Containerized Docker Compose, Kubernetes manifests, `kind` cluster definitions, Keycloak realm configuration, and local development scripts for **DisputeIQ**.
 
-## Option 1: One-Command Local Startup (No Docker Required)
+## Option 1: Full-Stack Docker Compose (Recommended — All 9 Services + Postgres 16 + pgvector + RLS + Kafka)
 
-Starts `diq-tenant-service` (`8081`), `diq-dispute-service` (`8082`), `diq-document-service` (`8083`), `diq-knowledge-service` (`8084`), `diq-agent-service` (`8085`), `diq-notification-service` (`8086`), `diq-gateway` (`8080`), `diq-network-simulator` (`8087`) using the `local` Spring profile (in-memory PostgreSQL-compatible H2 + local dev bearer tokens), and `diq-web` (`5173`):
-
-```powershell
-Set-Location D:\Projects\disputeiq\diq-infra
-.\scripts\start-local.ps1
-```
-
-Load sample multi-tenant disputes, PAN/PII-redacted evidence documents, outbox events, and DLQ replay demo data (`sample-data/sample-payloads.json`):
-
-```powershell
-.\scripts\seed-demo-data.ps1
-```
-
-Stop everything:
-
-```powershell
-.\scripts\stop-local.ps1
-```
-
-## Option 2: Full Backing Stack (PostgreSQL 16 + pgvector, Redis, Kafka, Schema Registry)
-
-Starts PostgreSQL (`pgvector/pgvector:pg16` on host port **`5433`** to avoid conflicting with any native Windows PostgreSQL on `5432`), Redis (`6379`), Apache Kafka + Zookeeper (`9092`), and Schema Registry (`8090`), then runs the microservices against PostgreSQL with full Row-Level Security (`V003__enable_postgres_rls.sql`):
+Builds all 8 Java 21 Spring Boot services + React/Nginx (`diq-web` with SSE proxy) and starts the complete stack on PostgreSQL 16 + pgvector (port `5433`, non-superuser `diq_app` role enforcing Row-Level Security), Redis, Kafka, and Schema Registry:
 
 ```powershell
 Set-Location D:\Projects\disputeiq\diq-infra
-.\scripts\start-local.ps1 -WithDocker
+.\scripts\start-docker.ps1 -Seed
 ```
 
-To also start Keycloak OIDC on port `8180` (optional profile):
+Open **http://localhost:5173** (API Gateway on `http://localhost:8080`).
+
+Stop the containerized stack (add `-ResetVolumes` to wipe PostgreSQL data):
 
 ```powershell
-docker compose -f .\docker\docker-compose.dev.yml --profile keycloak up -d
+.\scripts\stop-docker.ps1
 ```
 
-Stop everything:
+## Option 2: Kubernetes Deployment (Docker Desktop Kubernetes or `kind`)
+
+1. Ensure Kubernetes is enabled (e.g. Docker Desktop Settings → Kubernetes → Enable Kubernetes, or `kind create cluster --config .\kind\kind-cluster.yaml`).
+2. Build images and deploy all manifests under [`k8s/`](k8s/kustomization.yaml):
 
 ```powershell
-.\scripts\stop-local.ps1 -WithDocker
+Set-Location D:\Projects\disputeiq\diq-infra
+.\scripts\deploy-k8s.ps1 -Build -Seed
 ```
 
-## Kind Cluster (Kubernetes + Istio Ambient)
+If your cluster does not auto-expose LoadBalancer on `localhost:5173`, forward the web service:
 
 ```powershell
-kind create cluster --config .\kind\kind-cluster.yaml
+kubectl -n disputeiq port-forward svc/diq-web 5173:5173
 ```
+
+## Option 3: Local JVM / Vite Processes (H2 In-Memory or Docker Backing Services)
+
+- Zero-Docker (`local` H2 profile): `.\scripts\start-local.ps1` → `.\scripts\seed-demo-data.ps1` → `.\scripts\stop-local.ps1`
+- Hybrid (Docker Postgres/Redis/Kafka + local Gradle `bootRun`): `.\scripts\start-local.ps1 -WithDocker` → `.\scripts\stop-local.ps1 -WithDocker`

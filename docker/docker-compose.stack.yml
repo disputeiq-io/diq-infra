@@ -1,0 +1,268 @@
+name: disputeiq-stack
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_stack_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD", "cub", "kafka-ready", "-b", "localhost:9092", "1", "10"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8090:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    profiles: ["keycloak"]
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin_local_password
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/disputeiq-realm.json:/opt/keycloak/data/import/disputeiq-realm.json:ro
+
+  diq-tenant-service:
+    image: disputeiq/diq-tenant-service:local
+    build:
+      context: ../../diq-tenant-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tenant_db
+      SPRING_DATASOURCE_USERNAME: diq_app
+      SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-dispute-service:
+    image: disputeiq/diq-dispute-service:local
+    build:
+      context: ../../diq-dispute-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dispute_db
+      SPRING_DATASOURCE_USERNAME: diq_app
+      SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-document-service:
+    image: disputeiq/diq-document-service:local
+    build:
+      context: ../../diq-document-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/doc_db
+      SPRING_DATASOURCE_USERNAME: diq_app
+      SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-knowledge-service:
+    image: disputeiq/diq-knowledge-service:local
+    build:
+      context: ../../diq-knowledge-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/knowledge_db
+      SPRING_DATASOURCE_USERNAME: diq_app
+      SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8084:8084"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-agent-service:
+    image: disputeiq/diq-agent-service:local
+    build:
+      context: ../../diq-agent-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      diq-knowledge-service:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/agent_db
+      SPRING_DATASOURCE_USERNAME: diq_app
+      SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
+      DIQ_KNOWLEDGE_SERVICE_URL: http://diq-knowledge-service:8084
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8085:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-notification-service:
+    image: disputeiq/diq-notification-service:local
+    build:
+      context: ../../diq-notification-service
+    environment:
+      DIQ_ENVIRONMENT: docker
+    ports:
+      - "8086:8086"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-gateway:
+    image: disputeiq/diq-gateway:local
+    build:
+      context: ../../diq-gateway
+    depends_on:
+      diq-dispute-service:
+        condition: service_healthy
+      diq-document-service:
+        condition: service_healthy
+      diq-knowledge-service:
+        condition: service_healthy
+      diq-agent-service:
+        condition: service_healthy
+      diq-notification-service:
+        condition: service_healthy
+    environment:
+      DIQ_ENVIRONMENT: local
+      DIQ_DISPUTE_SERVICE_URL: http://diq-dispute-service:8082
+      DIQ_DOCUMENT_SERVICE_URL: http://diq-document-service:8083
+      DIQ_KNOWLEDGE_SERVICE_URL: http://diq-knowledge-service:8084
+      DIQ_AGENT_SERVICE_URL: http://diq-agent-service:8085
+      DIQ_NOTIFICATION_SERVICE_URL: http://diq-notification-service:8086
+      DIQ_SIMULATOR_SERVICE_URL: http://diq-network-simulator:8087
+      DIQ_GATEWAY_RATE_LIMIT_PER_MINUTE: 5000
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-network-simulator:
+    image: disputeiq/diq-network-simulator:local
+    build:
+      context: ../../diq-network-simulator
+    depends_on:
+      diq-gateway:
+        condition: service_healthy
+    environment:
+      DIQ_GATEWAY_URL: http://diq-gateway:8080
+      DIQ_SIMULATOR_TOKEN: dev-token-simulator
+    ports:
+      - "8087:8087"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8087/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  diq-web:
+    image: disputeiq/diq-web:local
+    build:
+      context: ../../diq-web
+    depends_on:
+      diq-gateway:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pg_stack_data:

@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: disputeiq
+data:
+  init.sql: |
+    DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'diq_app') THEN
+            CREATE ROLE diq_app WITH LOGIN PASSWORD 'diq_app_local_dev' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+        END IF;
+    END
+    $$;
+
+    CREATE DATABASE tenant_db OWNER diq_app;
+    CREATE DATABASE dispute_db OWNER diq_app;
+    CREATE DATABASE doc_db OWNER diq_app;
+    CREATE DATABASE knowledge_db OWNER diq_app;
+    CREATE DATABASE agent_db OWNER diq_app;
+
+    \connect knowledge_db;
+    CREATE EXTENSION IF NOT EXISTS vector;
+    GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
+
+    \connect dispute_db;
+    GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
+
+    \connect tenant_db;
+    GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
+
+    \connect doc_db;
+    GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
+
+    \connect agent_db;
+    GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: diq-db-secret
+          volumeMounts:
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: init-sql
+          configMap:
+            name: postgres-init-sql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: disputeiq
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: disputeiq
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379

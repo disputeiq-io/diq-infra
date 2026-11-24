@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: disputeiq
+  labels:
+    app.kubernetes.io/part-of: disputeiq
+    istio.io/dataplane-mode: ambient
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: diq-config
+  namespace: disputeiq
+data:
+  DIQ_ENVIRONMENT: "local"
+  DIQ_DISPUTE_SERVICE_URL: "http://diq-dispute-service:8082"
+  DIQ_DOCUMENT_SERVICE_URL: "http://diq-document-service:8083"
+  DIQ_KNOWLEDGE_SERVICE_URL: "http://diq-knowledge-service:8084"
+  DIQ_AGENT_SERVICE_URL: "http://diq-agent-service:8085"
+  DIQ_NOTIFICATION_SERVICE_URL: "http://diq-notification-service:8086"
+  DIQ_SIMULATOR_SERVICE_URL: "http://diq-network-simulator:8087"
+  DIQ_GATEWAY_URL: "http://diq-gateway:8080"
+  DIQ_GATEWAY_RATE_LIMIT_PER_MINUTE: "5000"
+  SPRING_DATASOURCE_USERNAME: "diq_app"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: diq-db-secret
+  namespace: disputeiq
+type: Opaque
+stringData:
+  POSTGRES_USER: "postgres"
+  POSTGRES_PASSWORD: "postgres_local_password"
+  SPRING_DATASOURCE_PASSWORD: "diq_app_local_dev"
+  DIQ_SIMULATOR_TOKEN: "dev-token-simulator"

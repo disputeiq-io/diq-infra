@@ -1,0 +1,370 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-tenant-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-tenant-service
+  template:
+    metadata:
+      labels:
+        app: diq-tenant-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-tenant-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/tenant_db
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-tenant-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-tenant-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-dispute-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-dispute-service
+  template:
+    metadata:
+      labels:
+        app: diq-dispute-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-dispute-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/dispute_db
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8082
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-dispute-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-dispute-service
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-document-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-document-service
+  template:
+    metadata:
+      labels:
+        app: diq-document-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-document-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/doc_db
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8083
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-document-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-document-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-knowledge-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-knowledge-service
+  template:
+    metadata:
+      labels:
+        app: diq-knowledge-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-knowledge-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/knowledge_db
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8084
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-knowledge-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-knowledge-service
+  ports:
+    - port: 8084
+      targetPort: 8084
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-agent-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-agent-service
+  template:
+    metadata:
+      labels:
+        app: diq-agent-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-agent-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/agent_db
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8085
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-agent-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-agent-service
+  ports:
+    - port: 8085
+      targetPort: 8085
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-notification-service
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-notification-service
+  template:
+    metadata:
+      labels:
+        app: diq-notification-service
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-notification-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8086
+          envFrom:
+            - configMapRef:
+                name: diq-config
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8086
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-notification-service
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-notification-service
+  ports:
+    - port: 8086
+      targetPort: 8086
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-gateway
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-gateway
+  template:
+    metadata:
+      labels:
+        app: diq-gateway
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-gateway:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: diq-config
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-gateway
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diq-network-simulator
+  namespace: disputeiq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diq-network-simulator
+  template:
+    metadata:
+      labels:
+        app: diq-network-simulator
+    spec:
+      containers:
+        - name: app
+          image: disputeiq/diq-network-simulator:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8087
+          envFrom:
+            - configMapRef:
+                name: diq-config
+            - secretRef:
+                name: diq-db-secret
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8087
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diq-network-simulator
+  namespace: disputeiq
+spec:
+  selector:
+    app: diq-network-simulator
+  ports:
+    - port: 8087
+      targetPort: 8087

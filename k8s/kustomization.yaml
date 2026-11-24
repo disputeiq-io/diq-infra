@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: disputeiq
+resources:
+  - 00-namespace-config.yaml
+  - 01-data-services.yaml
+  - 02-microservices.yaml
+  - 03-web-ingress.yaml
