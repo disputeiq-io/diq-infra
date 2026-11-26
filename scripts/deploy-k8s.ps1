@@ -18,9 +18,10 @@ $ComposeFile = Join-Path $PSScriptRoot "..\docker\docker-compose.stack.yml"
 
 kubectl cluster-info | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    throw "No active Kubernetes cluster context found. Enable Kubernetes in Docker Desktop or create a kind cluster."
+    throw "No active Kubernetes cluster context found. Run 'kubectl config use-context rancher-desktop' (and 'docker context use default'), enable Kubernetes in Docker Desktop, or create a kind cluster."
 }
 
+$existingDeployments = kubectl -n disputeiq get deployments -o name 2>$null
 if ($Build) {
     & (Join-Path $Root "diq-standards\scripts\ensure-toolchain.ps1")
     foreach ($lib in @("diq-event-schemas", "diq-platform-libs")) {
@@ -44,6 +45,16 @@ if ($Build) {
 }
 
 kubectl apply -k $K8sDir
+if ($Build -and $existingDeployments) {
+    Write-Host "Restarting app deployments to pick up newly built ':local' images..."
+    foreach ($dep in @(
+        "diq-tenant-service", "diq-dispute-service", "diq-document-service",
+        "diq-knowledge-service", "diq-agent-service", "diq-notification-service",
+        "diq-gateway", "diq-network-simulator", "diq-web"
+    )) {
+        kubectl -n disputeiq rollout restart "deployment/$dep" | Out-Null
+    }
+}
 foreach ($dep in @(
     "postgres", "redis", "diq-tenant-service", "diq-dispute-service",
     "diq-document-service", "diq-knowledge-service", "diq-agent-service",
