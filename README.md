@@ -22,7 +22,22 @@ Common cluster checks in `disputeiq` namespace:
 
 ```powershell
 kubectl -n disputeiq get pods
+kubectl -n disputeiq get pvc
 kubectl -n disputeiq scale deployment --all --replicas=0   # pause services
+```
+
+### Persistence & Reboots (PostgreSQL PVC and Exited Containers)
+
+- **PostgreSQL data persistence**: `postgres` mounts `postgres-data-pvc` (`5Gi`, `ReadWriteOnce`, using Rancher Desktop's default `local-path` `StorageClass`) at `/var/lib/postgresql/data` with `PGDATA=/var/lib/postgresql/data/pgdata` and `Recreate` deployment strategy so database state survives pod restarts and Windows/Rancher Desktop reboots.
+- **Pre-reboot `Exited (255)` containers**: When Windows or Rancher Desktop reboots, Kubernetes recreates new pods while leaving the previous pod/sandbox containers stopped in Docker as `Exited (255)` with names like `k8s_*_disputeiq_*_0`. These are harmless historical container records from before the reboot and are cleaned up automatically by `.\scripts\remove-k8s.ps1`.
+
+### Removing the Kubernetes Deployment
+
+```powershell
+.\scripts\remove-k8s.ps1 -WhatIf                  # preview namespace, PVC, and exited container targets
+.\scripts\remove-k8s.ps1                          # delete disputeiq namespace (and PVCs) + exited k8s_*_disputeiq_* containers
+.\scripts\remove-k8s.ps1 -RemoveImages            # also remove local disputeiq/* Docker images
+.\scripts\remove-k8s.ps1 -KeepExitedContainers    # delete namespace/PVCs only, keeping exited Docker containers
 ```
 
 ## Option 2: Full-Stack Docker Compose (All 9 Services + Postgres 16 pgvector RLS + Kafka)

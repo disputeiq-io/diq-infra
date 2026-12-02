@@ -35,6 +35,18 @@ data:
     \connect agent_db;
     GRANT ALL PRIVILEGES ON SCHEMA public TO diq_app;
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data-pvc
+  namespace: disputeiq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -42,6 +54,8 @@ metadata:
   namespace: disputeiq
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: postgres
@@ -56,6 +70,9 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           envFrom:
             - secretRef:
                 name: diq-db-secret
@@ -63,6 +80,8 @@ spec:
             - name: init-sql
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres"]
@@ -72,6 +91,9 @@ spec:
         - name: init-sql
           configMap:
             name: postgres-init-sql
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: postgres-data-pvc
 ---
 apiVersion: v1
 kind: Service
