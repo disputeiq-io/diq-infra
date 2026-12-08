@@ -53,3 +53,19 @@ Open **http://localhost:5173** (API Gateway on `http://localhost:8080`). Stop wi
 
 - Zero-Docker (`local` H2 profile): `.\scripts\start-local.ps1` → `.\scripts\seed-demo-data.ps1` → `.\scripts\stop-local.ps1`
 - Hybrid (Docker Postgres/Redis/Kafka + local Gradle `bootRun`): `.\scripts\start-local.ps1 -WithDocker` → `.\scripts\stop-local.ps1 -WithDocker`
+
+## Option 4: Tilt Inner-Loop Development (Kubernetes + Live Update)
+
+[`Tiltfile`](Tiltfile) orchestrates the Kubernetes Kustomize stack under [`k8s/`](k8s/kustomization.yaml) for `rancher-desktop`, `docker-desktop`, and `kind-disputeiq` with fast `live_update` container syncs:
+
+```powershell
+Set-Location D:\Projects\disputeiq\diq-infra
+tilt up
+```
+
+- **Port-forwards**: `diq-web` at `http://localhost:5173` (`5173:80`) and `diq-gateway` at `http://localhost:8080` (`8080:8080`).
+- **Live updates**:
+  - `disputeiq/diq-web:local`: syncs `../diq-web/dist` to `/usr/share/nginx/html` (run `npm run build` in `../diq-web` or rebuild on source changes).
+  - All 8 Java services (`diq-gateway`, `diq-dispute-service`, `diq-document-service`, `diq-knowledge-service`, `diq-agent-service`, `diq-notification-service`, `diq-tenant-service`, `diq-network-simulator`): syncs `../<service>/build/libs/<service>-0.1.0-SNAPSHOT.jar` to `/app/app.jar` and restarts the container after running `.\gradlew.bat bootJar`.
+- **Toolchain & manual seeding**: `check-jdk21-and-gradle` validates JDK 21 / Gradle on startup; `seed-demo-data` is configured with `auto_init=False` and `TRIGGER_MODE_MANUAL` — trigger it from the Tilt UI (`http://localhost:10350`) or run `tilt trigger seed-demo-data` once `diq-gateway` is ready.
+- **Teardown**: Press `Ctrl+C` and run `tilt down` when finished.
