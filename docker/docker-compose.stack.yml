@@ -204,6 +204,8 @@ services:
     build:
       context: ../../diq-gateway
     depends_on:
+      diq-tenant-service:
+        condition: service_healthy
       diq-dispute-service:
         condition: service_healthy
       diq-document-service:
@@ -216,6 +218,7 @@ services:
         condition: service_healthy
     environment:
       DIQ_ENVIRONMENT: local
+      DIQ_TENANT_SERVICE_URL: http://diq-tenant-service:8081
       DIQ_DISPUTE_SERVICE_URL: http://diq-dispute-service:8082
       DIQ_DOCUMENT_SERVICE_URL: http://diq-document-service:8083
       DIQ_KNOWLEDGE_SERVICE_URL: http://diq-knowledge-service:8084
