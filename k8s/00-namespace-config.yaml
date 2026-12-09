@@ -23,6 +23,10 @@ data:
   DIQ_GATEWAY_URL: "http://diq-gateway:8080"
   DIQ_GATEWAY_RATE_LIMIT_PER_MINUTE: "5000"
   SPRING_DATASOURCE_USERNAME: "diq_app"
+  DIQ_KAFKA_ENABLED: "true"
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  DIQ_AI_PROVIDER: "deterministic"
+  DIQ_AI_EMBEDDING_PROVIDER: "deterministic"
 ---
 apiVersion: v1
 kind: Secret
