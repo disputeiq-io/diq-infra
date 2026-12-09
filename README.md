@@ -26,6 +26,23 @@ kubectl -n disputeiq get pvc
 kubectl -n disputeiq scale deployment --all --replicas=0   # pause services
 ```
 
+### Service Mesh (Istio Ambient Mesh)
+
+Optionally install Istio Ambient Mesh (`1.24.3`) via Helm, enroll the `disputeiq` namespace (`istio.io/dataplane-mode=ambient`), and enforce `STRICT` mTLS via `PeerAuthentication`:
+
+```powershell
+.\scripts\install-istio-ambient.ps1 -WhatIf   # preview Helm and kubectl changes
+.\scripts\install-istio-ambient.ps1           # install istio-base, istiod, istio-cni, ztunnel + STRICT PeerAuthentication
+```
+
+### Configuration, KRaft Kafka & Optional AI/Embedding Keys
+
+Both Kubernetes ([`k8s/01-data-services.yaml`](k8s/01-data-services.yaml) + [`k8s/00-namespace-config.yaml`](k8s/00-namespace-config.yaml)) and Docker Compose ([`docker/docker-compose.stack.yml`](docker/docker-compose.stack.yml)) run single-node **KRaft Apache Kafka** (`apache/kafka:3.9.0`, ZooKeeper-free) on `kafka:9092`:
+
+- **Event streaming**: `DIQ_KAFKA_ENABLED: "true"` and `SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"` enable transactional outbox relay and consumer processing in `diq-dispute-service` and `diq-notification-service`.
+- **Optional LLM / Embedding providers**: `DIQ_AI_PROVIDER: "deterministic"` (`diq-agent-service`) and `DIQ_AI_EMBEDDING_PROVIDER: "deterministic"` (`diq-knowledge-service`) keep local runs deterministic without external API keys. Override in `diq-config` or Compose (with `DIQ_AI_BASE_URL`, `DIQ_AI_MODEL`, `DIQ_AI_EMBEDDING_BASE_URL`, `DIQ_AI_EMBEDDING_MODEL`, `DIQ_AI_API_KEY`) to target Ollama or an OpenAI-compatible endpoint.
+- **Seed demo payloads**: [`sample-data/sample-payloads.json`](sample-data/sample-payloads.json) provides multi-tenant synthetic CardNet disputes (`CN-DEMO-2026-1001`..`CN-DEMO-2026-1003` for `alpha`, `CN-DEMO-2026-2001`..`CN-DEMO-2026-2002` for `beta`), evidence documents, and playbooks seeded via `.\scripts\seed-demo-data.ps1`.
+
 ### Persistence & Reboots (PostgreSQL PVC and Exited Containers)
 
 - **PostgreSQL data persistence**: `postgres` mounts `postgres-data-pvc` (`5Gi`, `ReadWriteOnce`, using Rancher Desktop's default `local-path` `StorageClass`) at `/var/lib/postgresql/data` with `PGDATA=/var/lib/postgresql/data/pgdata` and `Recreate` deployment strategy so database state survives pod restarts and Windows/Rancher Desktop reboots.
@@ -40,7 +57,7 @@ kubectl -n disputeiq scale deployment --all --replicas=0   # pause services
 .\scripts\remove-k8s.ps1 -KeepExitedContainers    # delete namespace/PVCs only, keeping exited Docker containers
 ```
 
-## Option 2: Full-Stack Docker Compose (All 9 Services + Postgres 16 pgvector RLS + Kafka)
+## Option 2: Full-Stack Docker Compose (All 9 Services + Postgres 16 pgvector RLS + KRaft Kafka)
 
 ```powershell
 Set-Location D:\Projects\disputeiq\diq-infra

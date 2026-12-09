@@ -28,32 +28,26 @@ services:
       timeout: 3s
       retries: 10
 
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.6.0
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    ports:
-      - "2181:2181"
-
   kafka:
-    image: confluentinc/cp-kafka:7.6.0
-    depends_on:
-      - zookeeper
+    image: apache/kafka:3.9.0
     ports:
       - "9092:9092"
-      - "29092:29092"
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://localhost:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     healthcheck:
-      test: ["CMD", "cub", "kafka-ready", "-b", "localhost:9092", "1", "10"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1 || exit 1"]
       interval: 5s
       timeout: 10s
       retries: 12
@@ -67,7 +61,7 @@ services:
       - "8090:8081"
     environment:
       SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
 
   keycloak:
@@ -109,11 +103,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dispute_db
       SPRING_DATASOURCE_USERNAME: diq_app
       SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
       DIQ_ENVIRONMENT: docker
+      DIQ_KAFKA_ENABLED: "true"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
     ports:
       - "8082:8082"
     healthcheck:
@@ -154,6 +152,7 @@ services:
       SPRING_DATASOURCE_USERNAME: diq_app
       SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
       DIQ_ENVIRONMENT: docker
+      DIQ_AI_EMBEDDING_PROVIDER: "deterministic"
     ports:
       - "8084:8084"
     healthcheck:
@@ -177,6 +176,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: diq_app_local_dev
       DIQ_KNOWLEDGE_SERVICE_URL: http://diq-knowledge-service:8084
       DIQ_ENVIRONMENT: docker
+      DIQ_AI_PROVIDER: "deterministic"
     ports:
       - "8085:8085"
     healthcheck:
@@ -189,8 +189,13 @@ services:
     image: disputeiq/diq-notification-service:local
     build:
       context: ../../diq-notification-service
+    depends_on:
+      kafka:
+        condition: service_healthy
     environment:
       DIQ_ENVIRONMENT: docker
+      DIQ_KAFKA_ENABLED: "true"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
     ports:
       - "8086:8086"
     healthcheck:

@@ -36,7 +36,7 @@
       "tenantKey": "alpha",
       "idempotencyKey": "demo-seed-alpha-case-1",
       "payload": {
-        "externalReference": "VROL-DEMO-2026-1001",
+        "externalReference": "CN-DEMO-2026-1001",
         "cardNetwork": "CARDNET_SYNTH",
         "reasonCode": "10.4-CARD-ABSENT-FRAUD",
         "amountCents": 48500,
@@ -71,7 +71,7 @@
       "tenantKey": "alpha",
       "idempotencyKey": "demo-seed-alpha-case-2",
       "payload": {
-        "externalReference": "VROL-DEMO-2026-1002",
+        "externalReference": "CN-DEMO-2026-1002",
         "cardNetwork": "CARDNET_SYNTH",
         "reasonCode": "13.1-MERCHANDISE-NOT-RECEIVED",
         "amountCents": 129900,
@@ -95,7 +95,7 @@
       "tenantKey": "alpha",
       "idempotencyKey": "demo-seed-alpha-case-3",
       "payload": {
-        "externalReference": "VROL-DEMO-2026-1003",
+        "externalReference": "CN-DEMO-2026-1003",
         "cardNetwork": "CARDNET_SYNTH",
         "reasonCode": "13.7-CANCELLED-RECURRING",
         "amountCents": 29900,
@@ -112,7 +112,7 @@
       "tenantKey": "beta",
       "idempotencyKey": "demo-seed-beta-case-1",
       "payload": {
-        "externalReference": "VROL-DEMO-2026-2001",
+        "externalReference": "CN-DEMO-2026-2001",
         "cardNetwork": "CARDNET_SYNTH",
         "reasonCode": "12.6-DUPLICATE-PROCESSING",
         "amountCents": 74250,
@@ -136,7 +136,7 @@
       "tenantKey": "beta",
       "idempotencyKey": "demo-seed-beta-case-2",
       "payload": {
-        "externalReference": "VROL-DEMO-2026-2002",
+        "externalReference": "CN-DEMO-2026-2002",
         "cardNetwork": "CARDNET_SYNTH",
         "reasonCode": "10.4-CARD-ABSENT-FRAUD",
         "amountCents": 38900,

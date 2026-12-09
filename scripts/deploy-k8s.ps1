@@ -56,7 +56,7 @@ if ($Build -and $existingDeployments) {
     }
 }
 foreach ($dep in @(
-    "postgres", "redis", "diq-tenant-service", "diq-dispute-service",
+    "postgres", "redis", "kafka", "diq-tenant-service", "diq-dispute-service",
     "diq-document-service", "diq-knowledge-service", "diq-agent-service",
     "diq-notification-service", "diq-gateway", "diq-network-simulator", "diq-web"
 )) {
